@@ -1,0 +1,125 @@
+name: Jetson System Metric Collection
+
+services:
+
+# System Metrics
+  influxdb2:
+    platform: linux/aarch64
+
+    container_name: SystemMetrics-influxdb2
+    image: system-metrics/influxdb2
+    build:
+      network: host
+      context: ./influxdb2
+      dockerfile: Dockerfile
+
+    restart: unless-stopped
+
+    env_file:
+      - .env
+
+    entrypoint: ["./entrypoint.sh"]
+
+    volumes:
+      - metrics_influxdb2_data:/var/lib/influxdb2:rw
+
+    network_mode: host
+
+  telegraf:
+    platform: linux/aarch64
+    
+    container_name: SystemMetrics-telegraf
+    image: system-metrics/telegraf
+    build:
+      network: host
+      context: ./telegraf
+      dockerfile: Dockerfile
+
+    restart: unless-stopped
+
+    depends_on:
+      influxdb2:
+        condition: service_started
+
+    env_file:
+      - .env
+
+    privileged: true
+
+    network_mode: host
+
+  grafana:
+    platform: linux/aarch64
+
+    container_name: SystemMetrics-grafana
+    image: system-metrics/grafana
+    user: root
+    build:
+      network: host
+      context: ./grafana
+      dockerfile: Dockerfile
+
+    restart: unless-stopped
+
+    depends_on:
+      influxdb2:
+        condition: service_started
+      telegraf:
+        condition: service_started
+
+    env_file:
+      - .env
+
+    volumes:
+      - metrics_grafana_data:/var/lib/grafana:rw
+
+    network_mode: host
+
+  jtop-logger:
+    platform: linux/aarch64
+      
+    container_name: SystemMetrics-jtopLogger
+    image: system-metrics/jtop-logger
+    build:
+      network: host
+      context: ./jtop-logger
+      dockerfile: Dockerfile
+      args: 
+        JTOP_LOG_DIR: ${JTOP_LOG_DIR}
+
+    restart: unless-stopped
+
+    env_file:
+      - .env
+
+    privileged: true
+    volumes:
+      - metrics_jtop_data:${JTOP_LOG_DIR}
+      - /sys:/sys
+      - /run/jtop.sock:/run/jtop.sock
+
+    network_mode: host
+
+    command: python3 jtop-logger.py
+
+volumes:
+  metrics_influxdb2_data:
+    driver: local
+    driver_opts:
+      o: bind
+      type: none
+      device: ./outputs/system-metrics/influxdb2
+
+  metrics_grafana_data:
+    driver: local
+    driver_opts:
+      o: bind
+      type: none
+      device: ./outputs/system-metrics/grafana
+
+  metrics_jtop_data:
+    driver: local
+    driver_opts:
+      o: bind
+      type: none
+      device: ./outputs/system-metrics/jtop

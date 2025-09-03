@@ -1,0 +1,9 @@
+apiVersion: 1
+providers:
+  - name: 'Jetson Dashboards'
+    orgId: 1
+    folder: ''
+    type: file
+    updateIntervalSeconds: 10
+    options:
+      path: /system-metrics/grafana/dashboards
